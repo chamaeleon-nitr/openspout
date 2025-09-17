@@ -214,6 +214,8 @@ final readonly class WorksheetManager implements WorksheetManagerInterface
                 // NOTE: not appending to $cellXML is the right behavior!!
                 $cellXML = '';
             }
+        } elseif ($cell instanceof Cell\TextRunCell) {
+            $cellXML .= $this->getTextRunCellXMLFragment($cell->getValue());
         }
 
         return $cellXML;
@@ -238,6 +240,49 @@ final readonly class WorksheetManager implements WorksheetManagerInterface
             $cellXMLFragment = ' t="inlineStr"><is><t>'.$this->stringsEscaper->escape($cellValue).'</t></is></c>';
         } else {
             $sharedStringId = $this->sharedStringsManager->writeString($cellValue);
+            $cellXMLFragment = ' t="s"><v>'.$sharedStringId.'</v></c>';
+        }
+
+        return $cellXMLFragment;
+    }
+
+    /**
+     * Returns the XML fragment for a cell containing a TextRun.
+     *
+     * @param TextRun[] $textRuns TextRun
+     *
+     * @return string The XML fragment representing the cell
+     *
+     * @throws InvalidArgumentException If the string exceeds the maximum number of characters allowed per cell
+     */
+    private function getTextRunCellXMLFragment(array $textRuns): string
+    {
+        if ($this->options->SHOULD_USE_INLINE_STRINGS) {
+            $cellXMLFragment = ' t="inlineStr"><is>';
+            foreach ($textRuns as $line) {
+                if ($this->stringHelper->getStringLength($line->text) > self::MAX_CHARACTERS_PER_CELL) {
+                    throw new InvalidArgumentException('Trying to add a value that exceeds the maximum number of characters allowed in a cell (32,767)');
+                }
+
+                $cellXMLFragment .= '<r>';
+                $cellXMLFragment .= '  <rPr>';
+                if ($line->bold) {
+                    $cellXMLFragment .= '    <b/>';
+                }
+                if ($line->italic) {
+                    $cellXMLFragment .= '    <i/>';
+                }
+                $cellXMLFragment .= '    <sz val="'.$line->fontSize.'"/>';
+                $cellXMLFragment .= '    <color rgb="'.$line->fontColor.'"/>';
+                $cellXMLFragment .= '    <rFont val="'.$line->fontName.'"/>';
+                $cellXMLFragment .= '    <family val="2"/>';
+                $cellXMLFragment .= '  </rPr>';
+                $cellXMLFragment .= '  <t xml:space="preserve">'.$this->stringsEscaper->escape($line->text).'</t>';
+                $cellXMLFragment .= '</r>';
+            }
+            $cellXMLFragment .= '</is></c>';
+        } else {
+            $sharedStringId = $this->sharedStringsManager->writeTextRun($textRuns);
             $cellXMLFragment = ' t="s"><v>'.$sharedStringId.'</v></c>';
         }
 
