@@ -67,6 +67,41 @@ final class SharedStringsManager
     }
 
     /**
+     * Writes the given TextRun into the sharedStrings.xml file.
+     * Starting and ending whitespaces are preserved.
+     *
+     * @return int ID of the written shared string
+     */
+    public function writeTextRun(array $textRuns): int
+    {
+        $cellXMLFragment = '<si>';
+        foreach ($textRuns as $line) {
+            $cellXMLFragment .= '<r>';
+            $cellXMLFragment .= '  <rPr>';
+            if ($line->bold) {
+                $cellXMLFragment .= '    <b/>';
+            }
+            if ($line->italic) {
+                $cellXMLFragment .= '    <i/>';
+            }
+            $cellXMLFragment .= '    <sz val="'.$line->fontSize.'"/>';
+            $cellXMLFragment .= '    <color rgb="'.$line->fontColor.'"/>';
+            $cellXMLFragment .= '    <rFont val="'.$line->fontName.'"/>';
+            $cellXMLFragment .= '    <family val="2"/>';
+            $cellXMLFragment .= '  </rPr>';
+            $cellXMLFragment .= '  <t xml:space="preserve">'.$this->stringsEscaper->escape($line->text).'</t>';
+            $cellXMLFragment .= '</r>';
+        }
+        $cellXMLFragment .= '</si>';
+
+        fwrite($this->sharedStringsFilePointer, $cellXMLFragment);
+        ++$this->numSharedStrings;
+
+        // Shared string ID is zero-based
+        return $this->numSharedStrings - 1;
+    }
+
+    /**
      * Finishes writing the data in the sharedStrings.xml file and closes the file.
      */
     public function close(): void
